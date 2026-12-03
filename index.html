@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00a884">
+<title>WA 出向翻译</title>
+<style>
+  :root {
+    --brand:#00a884; --brand-dark:#008f72; --bg:#f0f2f5; --card:#ffffff;
+    --text:#111b21; --muted:#54656f; --line:#d1d7db; --soft:#f0f2f5;
+    --danger:#d92d20; --ok:#008f72; --shadow:0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0b141a; --card:#1b2a33; --text:#e9edef; --muted:#8696a0;
+            --line:#2a3942; --soft:#202d35; --shadow:0 1px 3px rgba(0,0,0,.3); }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:16px; line-height:1.55;
+  }
+  .wrap { max-width:560px; margin:0 auto; padding:12px 14px calc(24px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:6px 2px 12px; }
+  h1 { font-size:18px; font-weight:600; margin:0; }
+  .linkbtn { border:none; background:transparent; color:var(--brand); font-size:14px;
+             padding:8px 10px; cursor:pointer; font-weight:500; }
+  .card { background:var(--card); border-radius:12px; box-shadow:var(--shadow); padding:14px; }
+  .langrow { display:flex; align-items:center; gap:8px; }
+  .langrow select {
+    flex:1; min-width:0; border:1px solid var(--line); border-radius:999px;
+    padding:8px 10px; font-size:14px; font-weight:600; color:var(--brand);
+    background:var(--soft); text-align:center;
+  }
+  .swapbtn {
+    flex:none; width:36px; height:36px; border:none; border-radius:50%;
+    background:transparent; color:var(--brand); font-size:20px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0;
+  }
+  .swapbtn:active { background:var(--soft); }
+  .customlang[hidden] { display:none; }
+  .customlang input {
+    width:100%; margin-top:10px; padding:10px 12px; font-size:15px; font-family:inherit;
+    border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text);
+  }
+  textarea {
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:12px;
+    font-size:16px; line-height:1.6; font-family:inherit; color:var(--text);
+    background:var(--card); resize:vertical; outline:none;
+  }
+  textarea:focus { border-color:var(--brand); }
+  #src { min-height:110px; margin-top:12px; }
+  #out { min-height:110px; margin-top:12px; background:var(--soft); }
+  .btns { display:flex; gap:10px; margin-top:12px; }
+  button.act {
+    flex:1; min-height:46px; border:none; border-radius:10px; font-size:16px;
+    font-weight:600; cursor:pointer; font-family:inherit;
+  }
+  .primary { background:var(--brand); color:#fff; }
+  .primary:active { background:var(--brand-dark); }
+  .ghost { background:var(--soft); color:var(--text); border:1px solid var(--line) !important; }
+  .ghost:disabled { opacity:.45; cursor:default; }
+  .share { background:var(--brand); color:#fff; }
+  .copy { background:var(--soft); color:var(--text); border:1px solid var(--line) !important; }
+  #status { font-size:13px; margin-top:10px; color:var(--muted); }
+  #status:empty { display:none; }
+  #status.ok { color:var(--ok); }
+  #status.bad { color:var(--danger); }
+  .overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10;
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .overlay[hidden] { display:none; }
+  .sheet {
+    width:100%; max-width:420px; background:var(--card); border-radius:14px;
+    padding:16px; box-shadow:0 8px 30px rgba(0,0,0,.2);
+  }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between;
+                font-size:16px; font-weight:600; }
+  .close { border:none; background:transparent; color:var(--muted);
+           font-size:20px; cursor:pointer; padding:4px 8px; }
+  .sheet label { display:block; font-size:13px; color:var(--muted); margin:14px 0 6px; }
+  .sheet input, .sheet select {
+    width:100%; padding:10px; font-size:16px; font-family:inherit;
+    border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text);
+  }
+  .sheet .btns button { min-height:42px; font-size:14px; }
+  #setStatus { font-size:13px; margin-top:10px; }
+  #setStatus:empty { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>WA 出向翻译</h1>
+    <button class="linkbtn" id="toSettings">设置</button>
+  </header>
+
+  <div class="card">
+    <div class="langrow">
+      <select id="srcLang">
+        <option value="中文" selected>中文</option>
+        <option value="自动检测">自动检测</option>
+        <option value="英语">英语</option>
+        <option value="西班牙语">西班牙语</option>
+        <option value="葡萄牙语">葡萄牙语</option>
+        <option value="法语">法语</option>
+        <option value="德语">德语</option>
+        <option value="意大利语">意大利语</option>
+        <option value="俄语">俄语</option>
+        <option value="阿拉伯语">阿拉伯语</option>
+        <option value="日语">日语</option>
+        <option value="韩语">韩语</option>
+        <option value="__other__">其他语言…</option>
+      </select>
+      <button class="swapbtn" id="swapBtn" title="交换语言">⇄</button>
+      <select id="tgtLang">
+        <option value="西班牙语" selected>西班牙语</option>
+        <option value="中文">中文</option>
+        <option value="英语">英语</option>
+        <option value="葡萄牙语">葡萄牙语</option>
+        <option value="法语">法语</option>
+        <option value="德语">德语</option>
+        <option value="意大利语">意大利语</option>
+        <option value="俄语">俄语</option>
+        <option value="阿拉伯语">阿拉伯语</option>
+        <option value="日语">日语</option>
+        <option value="韩语">韩语</option>
+        <option value="__other__">其他语言…</option>
+      </select>
+    </div>
+    <div class="customlang" id="srcCustomWrap" hidden>
+      <input id="srcCustom" placeholder="源语言">
+    </div>
+    <div class="customlang" id="tgtCustomWrap" hidden>
+      <input id="tgtCustom" placeholder="目标语言">
+    </div>
+
+    <textarea id="src" placeholder="输入文字"></textarea>
+    <div class="btns">
+      <button class="act primary" id="transBtn">译 ⇧</button>
+    </div>
+    <textarea id="out" placeholder="译文"></textarea>
+    <div class="btns">
+      <button class="act copy" id="copyBtn">复制</button>
+      <button class="act share" id="shareBtn">分享 →</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet">
+    <div class="sheet-head">
+      <span>设置</span>
+      <button class="close" id="closeSettings">✕</button>
+    </div>
+    <label for="apiKey">API Key</label>
+    <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off">
+    <label for="model">模型</label>
+    <select id="model">
+      <option value="deepseek-chat">deepseek-chat</option>
+      <option value="deepseek-reasoner">deepseek-reasoner</option>
+    </select>
+    <div class="btns">
+      <button class="act primary" id="saveBtn">保存</button>
+      <button class="act ghost" id="testBtn">测试</button>
+    </div>
+    <div id="setStatus"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var API = "https://api.deepseek.com/chat/completions";
+  var PRESET_LANGS = ["中文","英语","西班牙语","葡萄牙语","法语","德语","意大利语","俄语","阿拉伯语","日语","韩语"];
+  var LANG_FULL = {
+    "中文":"中文（Chinese）", "英语":"英语（English）", "西班牙语":"西班牙语（Spanish）",
+    "葡萄牙语":"葡萄牙语（Portuguese）", "法语":"法语（French）", "德语":"德语（German）",
+    "意大利语":"意大利语（Italian）", "俄语":"俄语（Russian）", "阿拉伯语":"阿拉伯语（Arabic）",
+    "日语":"日语（Japanese）", "韩语":"韩语（Korean）"
+  };
+
+  var mem = {};
+  function sg(k) { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } }
+  function ss(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var src = $("src"), out = $("out"), statusEl = $("status");
+  var transBtn = $("transBtn");
+  var copyBtn = $("copyBtn"), shareBtn = $("shareBtn");
+
+  var cache = {};
+  var busy = false;
+
+  function displayLangName(name) { return LANG_FULL[name] || name; }
+  function isSpanish(name) {
+    var n = String(name || "").trim().toLowerCase();
+    return n === "es" || n.indexOf("西班牙") !== -1 || n.indexOf("西语") !== -1 || n.indexOf("spanish") !== -1;
+  }
+
+  function getLang(prefix) {
+    var sel = $(prefix + "Lang");
+    return sel.value === "__other__" ? ($(prefix + "Custom").value || "").trim() : sel.value;
+  }
+  function persistLang(prefix) {
+    ss(prefix + "LangValue", getLang(prefix));
+  }
+  function setLang(prefix, value) {
+    var sel = $(prefix + "Lang");
+    var wrap = $(prefix + "CustomWrap");
+    var custom = $(prefix + "Custom");
+    if (!value || (prefix === "tgt" && value === "自动检测")) {
+      value = prefix === "src" ? "中文" : "西班牙语";
+    }
+    if (PRESET_LANGS.indexOf(value) !== -1 || (prefix === "src" && value === "自动检测")) {
+      sel.value = value;
+      custom.value = "";
+      wrap.hidden = true;
+    } else {
+      sel.value = "__other__";
+      custom.value = value;
+      wrap.hidden = false;
+    }
+    persistLang(prefix);
+  }
+  function clearOutput() {
+    out.value = "";
+    setStatus("");
+  }
+  function initLang(prefix, defaultName) {
+    var sel = $(prefix + "Lang");
+    var wrap = $(prefix + "CustomWrap");
+    var custom = $(prefix + "Custom");
+    setLang(prefix, sg(prefix + "LangValue") || defaultName);
+    sel.addEventListener("change", function () {
+      wrap.hidden = sel.value !== "__other__";
+      persistLang(prefix);
+      clearOutput();
+    });
+    custom.addEventListener("input", function () {
+      persistLang(prefix);
+      clearOutput();
+    });
+  }
+  function swappedPair(a, b) {
+    a = a || "中文";
+    b = b || "西班牙语";
+    return [b, a === "自动检测" ? "中文" : a];
+  }
+  function swapLangs() {
+    var pair = swappedPair(getLang("src"), getLang("tgt"));
+    setLang("src", pair[0]);
+    setLang("tgt", pair[1]);
+    clearOutput();
+  }
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || "";
+    statusEl.className = kind || "";
+  }
+
+  // ===== 任意语言互译；中→西特例（最高优先级） =====
+  function buildSystemPrompt(srcName, tgtName) {
+    var task = srcName === "自动检测"
+      ? "先自动识别用户消息的源语言，再把它完整翻译成" + displayLangName(tgtName) + "。"
+      : "把用户消息从" + displayLangName(srcName) + "翻译成" + displayLangName(tgtName) + "。";
+    var special = "";
+    if (isSpanish(tgtName)) {
+      special =
+        "【中译西特例，最高优先级】当源消息是中文（包括自动检测识别为中文）且目标语言为西班牙语时：" +
+        "1) 原文中的“你”和“您”必须全部翻译成西班牙语敬称 usted；严格禁止使用 tú、vos 及其任何变位；" +
+        "示例：中文“你发货了吗”必须译成“Ha enviado la mercancía”，不能译成“Has enviado...”；中文“您能报价吗”必须译成“Puede cotizar”，不能译成“Puedes cotizar”；" +
+        "2) 严格禁止在句首添加 ¿，疑问句也不得添加 ¿，只保留句末问号 ?；";
+    }
+    return "你是外贸聊天翻译引擎。任务：" + task + special +
+      "规则：1) 输出 JSON 对象，格式为 {\"t\": \"译文\", \"lang\": \"目标语言代码\"}；" +
+      "2) 数字、价格、型号、货币、金额、日期、链接、品牌名保持原样；" +
+      "3) 语气口语化、友好，符合外贸聊天场景，不要加任何解释或注释；" +
+      "4) 消息本身已是目标语言的，原样返回。";
+  }
+
+  function callDeepSeek(body) {
+    var key = sg("dsKey");
+    if (!key) return Promise.reject(new Error("未设置 API Key"));
+    return fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        if (!r.ok) throw new Error("DeepSeek 接口错误 " + r.status + "：" + t.slice(0, 200));
+        try { return JSON.parse(t); }
+        catch (e) { throw new Error("返回不是 JSON：" + t.slice(0, 200)); }
+      });
+    }, function (e) {
+      throw new Error("网络请求失败：" + e.message);
+    });
+  }
+
+  function translate(text, srcName, tgtName) {
+    var body = {
+      model: sg("dsModel") || "deepseek-chat",
+      messages: [
+        { role: "system", content: buildSystemPrompt(srcName, tgtName) },
+        { role: "user", content: "【要翻译的消息】\n" + text }
+      ],
+      temperature: 0.1,
+      max_tokens: 2000,
+      response_format: { type: "json_object" }
+    };
+    return callDeepSeek(body).then(function (data) {
+      var content = "";
+      try {
+        content = (data.choices[0].message.content || "").trim();
+        content = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+        var parsed = JSON.parse(content);
+        var t = typeof parsed.t === "string" ? parsed.t.trim() : "";
+        if (!t) throw new Error("译文为空");
+        if (isSpanish(tgtName)) t = t.replace(/¿/g, "");
+        return { translation: t, lang: typeof parsed.lang === "string" ? parsed.lang : "" };
+      } catch (e) {
+        if (e.message === "译文为空") throw e;
+        throw new Error("译文解析失败，原始返回：" + content.slice(0, 200));
+      }
+    });
+  }
+
+  function doTranslate() {
+    if (busy) return;
+    var text = (src.value || "").trim();
+    var srcName = getLang("src"), tgtName = getLang("tgt");
+    if (!srcName) return setStatus("请填源语言", "bad");
+    if (!tgtName) return setStatus("请填目标语言", "bad");
+    if (!text) return setStatus("请先输入文字", "bad");
+
+    var key = "out:" + srcName + ">" + tgtName + ":" + text;
+
+    function apply() {
+      out.value = cache[key].translation;
+    }
+
+    if (cache[key]) {
+      apply();
+      setStatus("已译成 " + tgtName + " · 缓存", "ok");
+      return;
+    }
+
+    busy = true;
+    transBtn.textContent = "…";
+    transBtn.disabled = true;
+    setStatus("翻译中…", "");
+
+    translate(text, srcName, tgtName).then(function (r) {
+      cache[key] = r;
+      apply();
+      setStatus("已译成 " + tgtName, "ok");
+    }).catch(function (e) {
+      setStatus(e.message || "翻译失败", "bad");
+    }).then(function () {
+      busy = false;
+      transBtn.textContent = "译 ⇧";
+      transBtn.disabled = false;
+    });
+  }
+
+  function outText() { return (out.value || "").trim(); }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  function doCopy() {
+    var t = outText();
+    if (!t) return setStatus("无译文", "bad");
+    copyText(t).then(function (ok) {
+      setStatus(ok ? "已复制" : "复制失败", ok ? "ok" : "bad");
+    });
+  }
+
+  function doShare() {
+    var t = outText();
+    if (!t) return setStatus("无译文", "bad");
+    if (navigator.share) {
+      navigator.share({ text: t }).then(function () {
+        setStatus("已分享", "ok");
+      }).catch(function (e) {
+        if (e && e.name === "AbortError") return;
+        copyText(t).then(function (ok) {
+          setStatus(ok ? "已复制" : "分享失败", ok ? "ok" : "bad");
+        });
+      });
+    } else {
+      copyText(t).then(function (ok) {
+        setStatus(ok ? "已复制" : "分享失败", ok ? "ok" : "bad");
+      });
+    }
+  }
+
+  // ===== 事件 =====
+  transBtn.addEventListener("click", doTranslate);
+  $("swapBtn").addEventListener("click", swapLangs);
+  copyBtn.addEventListener("click", doCopy);
+  shareBtn.addEventListener("click", doShare);
+
+  // ===== 设置弹层 =====
+  var overlay = $("overlay");
+  function openSettings() { overlay.hidden = false; }
+  function closeSettings() { overlay.hidden = true; }
+  $("toSettings").addEventListener("click", openSettings);
+  $("closeSettings").addEventListener("click", closeSettings);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSettings(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSettings(); });
+
+  // ===== 设置 =====
+  var apiKeyEl = $("apiKey"), modelEl = $("model"), setStatusEl = $("setStatus");
+  function setSetStatus(text, ok) {
+    setStatusEl.textContent = text;
+    setStatusEl.style.color = ok ? "var(--ok)" : "var(--danger)";
+  }
+  function saveAll() {
+    ss("dsKey", apiKeyEl.value.trim());
+    ss("dsModel", modelEl.value);
+  }
+  apiKeyEl.value = sg("dsKey") || "";
+  modelEl.value = sg("dsModel") || "deepseek-chat";
+
+  $("saveBtn").addEventListener("click", function () {
+    if (!apiKeyEl.value.trim()) return setSetStatus("请填 API Key", false);
+    saveAll();
+    setSetStatus("已保存", true);
+  });
+
+  $("testBtn").addEventListener("click", function () {
+    if (!apiKeyEl.value.trim()) return setSetStatus("请填 API Key", false);
+    saveAll();
+    setSetStatus("连接中…", true);
+    callDeepSeek({
+      model: sg("dsModel") || "deepseek-chat",
+      messages: [{ role: "user", content: "回复两个字：成功" }],
+      max_tokens: 10
+    }).then(function () {
+      setSetStatus("连接成功", true);
+    }).catch(function (e) {
+      setSetStatus("连接失败：" + e.message, false);
+    });
+  });
+
+  initLang("src", "中文");
+  initLang("tgt", "西班牙语");
+})();
+</script>
+</body>
+</html>
